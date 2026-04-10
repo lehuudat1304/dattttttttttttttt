@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🃏 Game Ghép Bài</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 40%, #0f3460 70%, #533483 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    /* ── Header ── */
+    .header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .header h1 {
+      font-size: clamp(1.8rem, 5vw, 2.8rem);
+      font-weight: 900;
+      background: linear-gradient(90deg, #f72585, #7209b7, #3a86ff, #06d6a0);
+      background-size: 200% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: shimmer 3s linear infinite;
+      letter-spacing: 1px;
+    }
+
+    @keyframes shimmer {
+      to { background-position: 200% center; }
+    }
+
+    .header p {
+      color: rgba(255,255,255,0.6);
+      font-size: 0.95rem;
+      margin-top: 4px;
+    }
+
+    /* ── Stats bar ── */
+    .stats {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .stat-card {
+      background: rgba(255,255,255,0.08);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 16px;
+      padding: 12px 24px;
+      text-align: center;
+      min-width: 110px;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: rgba(255,255,255,0.5);
+      font-weight: 700;
+    }
+
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 900;
+      color: #fff;
+      line-height: 1.2;
+      margin-top: 2px;
+    }
+
+    #timer { color: #06d6a0; }
+    #moves { color: #f72585; }
+    #pairs { color: #3a86ff; }
+
+    /* ── Buttons ── */
+    .controls {
+      margin-bottom: 24px;
+    }
+
+    .btn {
+      font-family: 'Nunito', sans-serif;
+      font-size: 1rem;
+      font-weight: 800;
+      padding: 12px 32px;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      outline: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f72585, #7209b7);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(247, 37, 133, 0.4);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 30px rgba(247, 37, 133, 0.55);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    /* ── Game board ── */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      max-width: 480px;
+      width: 100%;
+    }
+
+    /* ── Card ── */
+    .card {
+      aspect-ratio: 1;
+      perspective: 600px;
+      cursor: pointer;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      border-radius: 14px;
+    }
+
+    .card.flipped .card-inner,
+    .card.matched .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-front,
+    .card-back {
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Back face — the hidden side shown before flipping */
+    .card-back {
+      background: linear-gradient(135deg, #0f3460, #533483);
+      border: 2px solid rgba(255,255,255,0.12);
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      overflow: hidden;
+    }
+
+    .card-back::before {
+      content: '';
+      position: absolute;
+      inset: 6px;
+      border-radius: 10px;
+      background: repeating-linear-gradient(
+        45deg,
+        rgba(255,255,255,0.03) 0px,
+        rgba(255,255,255,0.03) 2px,
+        transparent 2px,
+        transparent 10px
+      );
+    }
+
+    .card-back::after {
+      content: '🃏';
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      opacity: 0.4;
+    }
+
+    /* Front face — emoji side */
+    .card-front {
+      background: linear-gradient(135deg, #ffffff, #f0f0ff);
+      transform: rotateY(180deg);
+      border: 2px solid rgba(255,255,255,0.6);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+      font-size: clamp(2rem, 6vw, 2.8rem);
+    }
+
+    /* Hover effect — only on unflipped, unmatched cards */
+    .card:not(.flipped):not(.matched):hover .card-back {
+      background: linear-gradient(135deg, #16213e, #7209b7);
+      border-color: rgba(255,255,255,0.3);
+      box-shadow: 0 6px 25px rgba(114, 9, 183, 0.5);
+    }
+
+    .card:not(.flipped):not(.matched):hover {
+      transform: translateY(-4px) scale(1.04);
+      transition: transform 0.2s ease;
+    }
+
+    /* Matched card glow */
+    .card.matched .card-front {
+      background: linear-gradient(135deg, #d4f7e7, #a8edca);
+      border-color: #06d6a0;
+      box-shadow: 0 0 20px rgba(6, 214, 160, 0.6);
+    }
+
+    .card.matched {
+      animation: matchPop 0.4s ease forwards;
+    }
+
+    @keyframes matchPop {
+      0%   { transform: scale(1); }
+      50%  { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+
+    /* Wrong shake */
+    .card.wrong .card-inner {
+      animation: shake 0.4s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: rotateY(180deg) translateX(0); }
+      25%       { transform: rotateY(180deg) translateX(-5px); }
+      75%       { transform: rotateY(180deg) translateX(5px); }
+    }
+
+    /* ── Win overlay ── */
+    .win-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 10, 30, 0.85);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .win-overlay.show {
+      display: flex;
+      animation: fadeIn 0.4s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    .win-box {
+      background: linear-gradient(135deg, #16213e, #0f3460);
+      border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 28px;
+      padding: 48px 40px;
+      text-align: center;
+      max-width: 380px;
+      width: 90%;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(60px) scale(0.85); opacity: 0; }
+      to   { transform: translateY(0) scale(1); opacity: 1; }
+    }
+
+    .win-trophy {
+      font-size: 5rem;
+      display: block;
+      margin-bottom: 12px;
+      animation: bounce 1s ease infinite alternate;
+    }
+
+    @keyframes bounce {
+      from { transform: translateY(0); }
+      to   { transform: translateY(-12px); }
+    }
+
+    .win-title {
+      font-size: 2rem;
+      font-weight: 900;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+
+    .win-subtitle {
+      color: rgba(255,255,255,0.55);
+      font-size: 0.9rem;
+      margin-bottom: 28px;
+    }
+
+    .win-stats {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      margin-bottom: 32px;
+    }
+
+    .win-stat {
+      background: rgba(255,255,255,0.07);
+      border-radius: 14px;
+      padding: 14px 20px;
+      flex: 1;
+    }
+
+    .win-stat-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: rgba(255,255,255,0.45);
+      font-weight: 700;
+    }
+
+    .win-stat-value {
+      font-size: 1.5rem;
+      font-weight: 900;
+      color: #fff;
+      margin-top: 4px;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 420px) {
+      .board {
+        gap: 8px;
+      }
+
+      .stat-card {
+        padding: 10px 16px;
+        min-width: 90px;
+      }
+
+      .stat-value {
+        font-size: 1.3rem;
+      }
+
+      .win-box {
+        padding: 36px 24px;
+      }
+
+      .win-trophy {
+        font-size: 4rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>🃏 Game Ghép Bài</h1>
+    <p>Tìm tất cả 8 cặp bài để chiến thắng!</p>
+  </div>
+
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-label">⏱ Thời gian</div>
+      <div class="stat-value" id="timer">00:00</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">👆 Số lượt</div>
+      <div class="stat-value" id="moves">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">✅ Cặp đôi</div>
+      <div class="stat-value" id="pairs">0/8</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-primary" id="newGameBtn">🔀 Ván Mới</button>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <!-- Win overlay -->
+  <div class="win-overlay" id="winOverlay">
+    <div class="win-box">
+      <span class="win-trophy">🏆</span>
+      <div class="win-title">Xuất Sắc!</div>
+      <div class="win-subtitle">Bạn đã ghép được tất cả các cặp bài!</div>
+      <div class="win-stats">
+        <div class="win-stat">
+          <div class="win-stat-label">⏱ Thời gian</div>
+          <div class="win-stat-value" id="winTime">—</div>
+        </div>
+        <div class="win-stat">
+          <div class="win-stat-label">👆 Số lượt</div>
+          <div class="win-stat-value" id="winMoves">—</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="playAgainBtn">🔀 Chơi Lại</button>
+    </div>
+  </div>
+
+  <script>
+    // ── Constants ──────────────────────────────────────────────────
+    const EMOJIS = ['🍎', '🍊', '🍋', '🍇', '🍓', '🍒', '🥝', '🍉'];
+    const TOTAL_PAIRS = EMOJIS.length;
+
+    // ── State ──────────────────────────────────────────────────────
+    let cards = [];
+    let flippedCards = [];
+    let matchedPairs = 0;
+    let moves = 0;
+    let isLocked = false;
+    let timerInterval = null;
+    let elapsedSeconds = 0;
+    let gameStarted = false;
+
+    // ── DOM refs ───────────────────────────────────────────────────
+    const boardEl    = document.getElementById('board');
+    const timerEl    = document.getElementById('timer');
+    const movesEl    = document.getElementById('moves');
+    const pairsEl    = document.getElementById('pairs');
+    const winOverlay = document.getElementById('winOverlay');
+    const winTimeEl  = document.getElementById('winTime');
+    const winMovesEl = document.getElementById('winMoves');
+
+    document.getElementById('newGameBtn').addEventListener('click', newGame);
+    document.getElementById('playAgainBtn').addEventListener('click', newGame);
+
+    // ── Helpers ────────────────────────────────────────────────────
+    function shuffle(array) {
+      const a = [...array];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function formatTime(seconds) {
+      const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+      const s = String(seconds % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    // ── Timer ──────────────────────────────────────────────────────
+    function startTimer() {
+      stopTimer();
+      timerInterval = setInterval(() => {
+        elapsedSeconds++;
+        timerEl.textContent = formatTime(elapsedSeconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+
+    // ── Build board ────────────────────────────────────────────────
+    function buildBoard() {
+      const deck = shuffle([...EMOJIS, ...EMOJIS]);
+      boardEl.innerHTML = '';
+      cards = [];
+
+      deck.forEach((emoji, index) => {
+        const card = document.createElement('div');
+        card.classList.add('card');
+        card.dataset.emoji = emoji;
+        card.dataset.index = index;
+
+        card.innerHTML = `
+          <div class="card-inner">
+            <div class="card-front">${emoji}</div>
+            <div class="card-back"></div>
+          </div>`;
+
+        card.addEventListener('click', onCardClick);
+        boardEl.appendChild(card);
+        cards.push(card);
+      });
+    }
+
+    // ── Card click handler ─────────────────────────────────────────
+    function onCardClick(e) {
+      const card = e.currentTarget;
+
+      // Ignore clicks when locked, or card is already flipped/matched
+      if (isLocked) return;
+      if (card.classList.contains('flipped')) return;
+      if (card.classList.contains('matched')) return;
+
+      // Start timer on first card flip
+      if (!gameStarted) {
+        gameStarted = true;
+        startTimer();
+      }
+
+      card.classList.add('flipped');
+      flippedCards.push(card);
+
+      if (flippedCards.length === 2) {
+        moves++;
+        movesEl.textContent = moves;
+        isLocked = true;
+        checkMatch();
+      }
+    }
+
+    // ── Match check ────────────────────────────────────────────────
+    function checkMatch() {
+      const [a, b] = flippedCards;
+      const isMatch = a.dataset.emoji === b.dataset.emoji;
+
+      if (isMatch) {
+        a.classList.add('matched');
+        b.classList.add('matched');
+        matchedPairs++;
+        pairsEl.textContent = `${matchedPairs}/${TOTAL_PAIRS}`;
+        flippedCards = [];
+        isLocked = false;
+
+        if (matchedPairs === TOTAL_PAIRS) {
+          setTimeout(showWin, 500);
+        }
+      } else {
+        a.classList.add('wrong');
+        b.classList.add('wrong');
+
+        setTimeout(() => {
+          a.classList.remove('flipped', 'wrong');
+          b.classList.remove('flipped', 'wrong');
+          flippedCards = [];
+          isLocked = false;
+        }, 1000);
+      }
+    }
+
+    // ── Win screen ─────────────────────────────────────────────────
+    function showWin() {
+      stopTimer();
+      winTimeEl.textContent = formatTime(elapsedSeconds);
+      winMovesEl.textContent = moves;
+      winOverlay.classList.add('show');
+    }
+
+    // ── New game ───────────────────────────────────────────────────
+    function newGame() {
+      stopTimer();
+      flippedCards  = [];
+      matchedPairs  = 0;
+      moves         = 0;
+      isLocked      = false;
+      elapsedSeconds = 0;
+      gameStarted   = false;
+
+      timerEl.textContent = '00:00';
+      movesEl.textContent = '0';
+      pairsEl.textContent = `0/${TOTAL_PAIRS}`;
+
+      winOverlay.classList.remove('show');
+      buildBoard();
+    }
+
+    // ── Init ───────────────────────────────────────────────────────
+    newGame();
+  </script>
+</body>
+</html>
